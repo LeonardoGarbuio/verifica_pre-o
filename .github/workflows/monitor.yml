@@ -1,0 +1,51 @@
+name: Monitorar preço Nike
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitorar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Instalar navegador automatizado
+        run: pip install selenium==4.46.0 --no-deps websocket-client
+
+      - name: Recuperar estado anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: estado.json
+          key: price-state-${{ github.run_id }}
+          restore-keys: price-state-
+
+      - name: Consultar preço
+        env:
+          NIKE_CATEGORY_URL: https://www.nike.com.br/nav/categorias/tenis/genero/masculino/modelos/airforce1
+          TARGET_PRICE: "750"
+          CHECK_INTERVAL_HOURS: "6"
+          BROWSER_HEADLESS: "true"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python monitor_preco.py --once
+
+      - name: Salvar estado atual
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: estado.json
+          key: price-state-${{ github.run_id }}
